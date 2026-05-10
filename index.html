@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WatchMoney — Admin Panel</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist+Mono:wght@300;400;500;600&family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#08080c;--ink2:#0f0f16;--ink3:#181825;--ink4:#222234;
+  --wire:rgba(255,255,255,.06);--wire2:rgba(255,255,255,.11);--wire3:rgba(255,255,255,.18);
+  --au:#e8b84b;--au2:#c99a32;--au-bg:rgba(232,184,75,.1);--au-glow:rgba(232,184,75,.35);
+  --em:#4ade80;--em-bg:rgba(74,222,128,.09);
+  --er:#f87171;--er-bg:rgba(248,113,113,.09);
+  --sk:#60a5fa;--sk-bg:rgba(96,165,250,.09);
+  --pu:#c084fc;--pu-bg:rgba(192,132,252,.09);
+  --or:#fb923c;--or-bg:rgba(251,146,60,.09);
+  --txt:#eeeef8;--sub:#7878a0;--dim:#404058;
+  --r:12px;--r2:18px;
+  --shadow:0 2px 8px rgba(0,0,0,.4),0 8px 32px rgba(0,0,0,.3);
+  --glow:0 0 0 1px var(--au-bg),0 8px 40px var(--au-glow);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--ink);color:var(--txt);font-family:'Geist',sans-serif;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;font-family:'Geist',sans-serif}
+input,textarea,select{font-family:'Geist',sans-serif}
+
+/* ─── BG MESH ─── */
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse 40% 35% at 15% 20%,rgba(232,184,75,.04) 0%,transparent 100%),
+    radial-gradient(ellipse 30% 25% at 85% 80%,rgba(96,165,250,.03) 0%,transparent 100%);
+}
+
+/* ─── LOGIN ─── */
+#login-screen{
+  position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  background:var(--ink);z-index:900;
+}
+.lc{
+  width:420px;background:var(--ink2);border:1px solid var(--wire2);
+  border-radius:24px;padding:52px 44px;position:relative;overflow:hidden;
+  box-shadow:var(--shadow);
+}
+.lc::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent 0%,var(--au) 40%,var(--au2) 60%,transparent 100%);
+}
+.lc-brand{display:flex;align-items:center;gap:10px;margin-bottom:36px}
+.lc-coin{
+  width:40px;height:40px;border-radius:10px;
+  background:var(--au-bg);border:1px solid rgba(232,184,75,.25);
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;flex-shrink:0;
+  box-shadow:0 0 16px var(--au-glow);
+}
+.lc-name{font-family:'Instrument Serif',serif;font-size:22px;letter-spacing:-.3px}
+.lc-title{font-size:28px;font-weight:700;letter-spacing:-.5px;margin-bottom:6px;line-height:1.1}
+.lc-sub{color:var(--sub);font-size:14px;margin-bottom:36px;font-weight:300}
+.fl{margin-bottom:16px}
+.fl label{
+  display:block;font-family:'Geist Mono',monospace;font-size:10px;
+  letter-spacing:2px;text-transform:uppercase;color:var(--sub);margin-bottom:7px;
+}
+.fl input{
+  width:100%;padding:13px 16px;background:var(--ink);border:1px solid var(--wire2);
+  border-radius:var(--r);color:var(--txt);font-size:14px;outline:none;
+  transition:border-color .2s,box-shadow .2s;
+}
+.fl input:focus{border-color:rgba(232,184,75,.5);box-shadow:0 0 0 3px rgba(232,184,75,.07)}
+.btn-enter{
+  width:100%;margin-top:10px;padding:14px;border:none;border-radius:var(--r);
+  background:var(--au);color:#000;font-size:15px;font-weight:700;
+  letter-spacing:.2px;transition:all .2s;
+  box-shadow:0 4px 20px var(--au-glow);
+}
+.btn-enter:hover{background:#f5cc6a;box-shadow:0 6px 30px var(--au-glow)}
+.btn-enter:active{transform:scale(.98)}
+#lerr{
+  display:none;margin-top:14px;padding:10px 14px;
+  background:var(--er-bg);border:1px solid rgba(248,113,113,.2);
+  border-radius:8px;color:var(--er);font-size:13px;font-weight:500;
+}
+
+/* ─── APP SHELL ─── */
+#app{display:none;height:100vh;position:relative;z-index:1}
+.shell{display:flex;height:100vh}
+
+/* ─── SIDEBAR ─── */
+.sb{
+  width:225px;flex-shrink:0;background:var(--ink2);border-right:1px solid var(--wire);
+  display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;
+  scrollbar-width:none;
+}
+.sb::-webkit-scrollbar{display:none}
+.sb-top{padding:22px 18px 16px;border-bottom:1px solid var(--wire)}
+.sb-brand{display:flex;align-items:center;gap:9px;margin-bottom:3px}
+.sb-ic{
+  width:30px;height:30px;border-radius:8px;
+  background:var(--au-bg);border:1px solid rgba(232,184,75,.2);
+  display:flex;align-items:center;justify-content:center;font-size:13px;
+}
+.sb-nm{font-family:'Instrument Serif',serif;font-size:16px}
+.sb-usr{font-family:'Geist Mono',monospace;font-size:9.5px;color:var(--dim);letter-spacing:.5px;margin-top:1px}
+.sb-nav{flex:1;padding:14px 10px;display:flex;flex-direction:column;gap:1px}
+.sb-cat{
+  font-family:'Geist Mono',monospace;font-size:9px;letter-spacing:2px;
+  text-transform:uppercase;color:var(--dim);padding:10px 8px 5px;
+}
+.nb{
+  display:flex;align-items:center;gap:9px;padding:9px 10px;
+  border-radius:9px;font-size:13.5px;font-weight:500;color:var(--sub);
+  transition:all .13s;border:none;background:none;width:100%;text-align:left;
+  position:relative;
+}
+.nb:hover{color:var(--txt);background:var(--ink3)}
+.nb.on{color:var(--au);background:var(--au-bg)}
+.nb.on::before{
+  content:'';position:absolute;left:0;top:20%;bottom:20%;width:2px;
+  background:var(--au);border-radius:0 2px 2px 0;
+}
+.nb-ic{font-size:14px;width:20px;text-align:center;flex-shrink:0}
+.nb-ct{
+  margin-left:auto;font-family:'Geist Mono',monospace;font-size:10px;
+  background:var(--er-bg);border:1px solid rgba(248,113,113,.2);
+  color:var(--er);padding:1px 6px;border-radius:10px;display:none;
+}
+.nb-ct.show{display:block}
+.sb-bot{padding:14px 10px;border-top:1px solid var(--wire)}
+.btn-out{
+  width:100%;padding:9px;background:none;border:1px solid var(--wire);
+  border-radius:9px;color:var(--sub);font-size:13px;font-weight:500;
+  transition:all .15s;
+}
+.btn-out:hover{border-color:var(--er-bg);color:var(--er);background:var(--er-bg)}
+
+/* ─── MAIN ─── */
+.mn{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.topbar{
+  padding:16px 28px;border-bottom:1px solid var(--wire);
+  display:flex;align-items:center;justify-content:space-between;
+  background:rgba(8,8,12,.85);backdrop-filter:blur(16px);
+  position:sticky;top:0;z-index:50;flex-shrink:0;
+}
+.tb-l{display:flex;align-items:center;gap:12px}
+.tb-title{font-family:'Instrument Serif',serif;font-size:21px;letter-spacing:-.3px}
+.tb-r{display:flex;align-items:center;gap:10px}
+.live{display:flex;align-items:center;gap:5px;font-family:'Geist Mono',monospace;font-size:10px;color:var(--sub)}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--em);box-shadow:0 0 6px var(--em);animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.adm-pill{
+  font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:2px;
+  color:var(--au);background:var(--au-bg);border:1px solid rgba(232,184,75,.18);
+  padding:4px 11px;border-radius:20px;
+}
+.scroll-area{flex:1;overflow-y:auto;padding:24px 28px;scrollbar-width:thin;scrollbar-color:var(--ink4) transparent}
+.scroll-area::-webkit-scrollbar{width:4px}
+.scroll-area::-webkit-scrollbar-thumb{background:var(--ink4);border-radius:2px}
+
+/* ─── PAGES ─── */
+.pg{display:none}
+.pg.on{display:block;animation:up .22s ease}
+@keyframes up{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ─── SECTION ─── */
+.sec-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px}
+.sec-t{font-family:'Instrument Serif',serif;font-size:18px;letter-spacing:-.2px}
+.mb20{margin-bottom:20px}
+.mb28{margin-bottom:28px}
+
+/* ─── STAT GRID ─── */
+.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px;margin-bottom:24px}
+.sc{
+  background:var(--ink2);border:1px solid var(--wire);border-radius:var(--r2);
+  padding:20px;cursor:default;transition:border-color .2s,transform .2s;position:relative;overflow:hidden;
+}
+.sc:hover{border-color:var(--wire2);transform:translateY(-1px)}
+.sc::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--ac,var(--au));opacity:.55}
+.sc-ic{font-size:18px;margin-bottom:12px}
+.sc-lbl{font-family:'Geist Mono',monospace;font-size:9.5px;letter-spacing:1.5px;color:var(--sub);text-transform:uppercase;margin-bottom:6px}
+.sc-val{font-size:28px;font-weight:700;letter-spacing:-1px;line-height:1}
+.sc-hint{font-size:11.5px;color:var(--dim);margin-top:5px}
+
+/* ─── CARD ─── */
+.card{background:var(--ink2);border:1px solid var(--wire);border-radius:var(--r2);overflow:hidden;margin-bottom:20px}
+.card-hd{padding:16px 22px;border-bottom:1px solid var(--wire);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.card-t{font-weight:600;font-size:14.5px}
+
+/* ─── TABLE ─── */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:520px}
+th{
+  padding:10px 18px;text-align:left;
+  font-family:'Geist Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--dim);
+  text-transform:uppercase;background:var(--ink3);border-bottom:1px solid var(--wire);white-space:nowrap;
+}
+td{
+  padding:12px 18px;font-size:13px;
+  border-bottom:1px solid rgba(255,255,255,.025);vertical-align:middle;
+}
+tr:last-child td{border:none}
+tr:hover td{background:rgba(255,255,255,.012)}
+.mono{font-family:'Geist Mono',monospace;font-size:11.5px}
+.ec{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ─── BADGES ─── */
+.bd{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:20px;font-family:'Geist Mono',monospace;font-size:10px;font-weight:500;letter-spacing:.4px;white-space:nowrap}
+.bd-au{background:var(--au-bg);color:var(--au);border:1px solid rgba(232,184,75,.2)}
+.bd-em{background:var(--em-bg);color:var(--em);border:1px solid rgba(74,222,128,.2)}
+.bd-er{background:var(--er-bg);color:var(--er);border:1px solid rgba(248,113,113,.2)}
+.bd-sk{background:var(--sk-bg);color:var(--sk);border:1px solid rgba(96,165,250,.2)}
+.bd-pu{background:var(--pu-bg);color:var(--pu);border:1px solid rgba(192,132,252,.2)}
+.bd-or{background:var(--or-bg);color:var(--or);border:1px solid rgba(251,146,60,.2)}
+.tag{display:inline-block;padding:2px 7px;background:var(--ink3);border-radius:4px;font-family:'Geist Mono',monospace;font-size:10px;color:var(--dim)}
+
+/* ─── BUTTONS ─── */
+.bt{padding:7px 13px;border-radius:8px;font-size:12px;font-weight:600;border:none;transition:all .13s;white-space:nowrap}
+.bt-em{background:var(--em-bg);color:var(--em);border:1px solid rgba(74,222,128,.22)}
+.bt-em:hover{background:var(--em);color:#000}
+.bt-er{background:var(--er-bg);color:var(--er);border:1px solid rgba(248,113,113,.22)}
+.bt-er:hover{background:var(--er);color:#fff}
+.bt-sk{background:var(--sk-bg);color:var(--sk);border:1px solid rgba(96,165,250,.22)}
+.bt-sk:hover{background:var(--sk);color:#fff}
+.bt-or{background:var(--or-bg);color:var(--or);border:1px solid rgba(251,146,60,.22)}
+.bt-or:hover{background:var(--or);color:#fff}
+.bt-au{background:var(--au);color:#000;padding:10px 22px;font-size:14px;border-radius:10px;box-shadow:0 3px 14px var(--au-glow)}
+.bt-au:hover{background:#f5cc6a}
+.bt-ghost{background:var(--ink3);color:var(--sub);border:1px solid var(--wire);padding:8px 15px;border-radius:9px}
+.bt-ghost:hover{color:var(--txt);border-color:var(--wire2)}
+.bt-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+
+/* ─── SEARCH / FILTER ─── */
+.si{
+  padding:9px 14px;background:var(--ink3);border:1px solid var(--wire);
+  border-radius:9px;color:var(--txt);font-size:12.5px;outline:none;
+  transition:border-color .2s;font-family:'Geist Mono',monospace;
+}
+.si:focus{border-color:rgba(232,184,75,.35)}
+.si-wide{width:210px;transition:border-color .2s,width .25s}
+.si-wide:focus{width:250px}
+
+/* ─── FORM ─── */
+.form-card{background:var(--ink2);border:1px solid var(--wire);border-radius:var(--r2);padding:26px;margin-bottom:20px}
+.form-card h3{font-family:'Instrument Serif',serif;font-size:18px;margin-bottom:20px}
+.fg{margin-bottom:14px}
+.fg label{display:block;font-family:'Geist Mono',monospace;font-size:9.5px;letter-spacing:2px;text-transform:uppercase;color:var(--sub);margin-bottom:7px}
+.fg input,.fg textarea,.fg select{
+  width:100%;padding:11px 14px;background:var(--ink);border:1px solid var(--wire2);
+  border-radius:9px;color:var(--txt);font-size:13.5px;outline:none;
+  transition:border-color .2s,box-shadow .2s;
+}
+.fg textarea{resize:vertical;min-height:100px}
+.fg input:focus,.fg textarea:focus,.fg select:focus{border-color:rgba(232,184,75,.4);box-shadow:0 0 0 3px rgba(232,184,75,.05)}
+.fg select option{background:var(--ink2)}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.f3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.ok-msg{display:none;margin-top:12px;padding:10px 14px;background:var(--em-bg);border:1px solid rgba(74,222,128,.2);border-radius:8px;color:var(--em);font-size:13px;font-weight:500}
+
+/* ─── POINTS EDITOR ─── */
+.pts-row{display:flex;align-items:center;gap:6px}
+.pts-lbl{font-family:'Geist Mono',monospace;font-size:11.5px}
+.pts-inp{width:80px;padding:4px 8px;background:var(--ink);border:1px solid rgba(232,184,75,.3);border-radius:6px;color:var(--txt);font-family:'Geist Mono',monospace;font-size:11.5px;outline:none;display:none}
+.bt-edit{background:none;border:none;color:var(--dim);font-size:12px;padding:2px 4px;transition:color .13s}
+.bt-edit:hover{color:var(--au)}
+.bt-sv{display:none;background:var(--sk-bg);color:var(--sk);border:1px solid rgba(96,165,250,.22);padding:4px 9px;border-radius:6px;font-size:11px;font-weight:600}
+.bt-sv:hover{background:var(--sk);color:#fff}
+
+/* ─── REFERRAL TREE ─── */
+.rg{background:var(--ink2);border:1px solid var(--wire);border-radius:var(--r2);margin-bottom:12px;overflow:hidden;transition:border-color .2s}
+.rg:hover{border-color:var(--wire2)}
+.rg-hd{display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--ink3)}
+.rg-av{width:34px;height:34px;border-radius:9px;background:var(--au-bg);border:1px solid rgba(232,184,75,.18);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.rg-nfo{flex:1;min-width:0}
+.rg-em{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rg-meta{font-family:'Geist Mono',monospace;font-size:10px;color:var(--sub);margin-top:2px}
+.rg-num{font-size:24px;font-weight:700;color:var(--au);line-height:1;text-align:right}
+.rg-numl{font-family:'Geist Mono',monospace;font-size:9px;color:var(--dim);letter-spacing:1px}
+.rg-ch{display:flex;align-items:center;gap:8px;padding:9px 18px;border-top:1px solid var(--wire);font-size:12.5px}
+.rg-arr{color:var(--dim);font-size:11px;flex-shrink:0}
+.rg-ce{flex:1;font-family:'Geist Mono',monospace;font-size:11px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ─── HISTORY LIST ─── */
+.hist-item{padding:9px 0;border-bottom:1px solid var(--wire);font-size:12.5px;display:flex;align-items:flex-start;gap:8px}
+.hist-item:last-child{border:none}
+.hist-dot{width:6px;height:6px;border-radius:50%;background:var(--au-bg);border:1px solid rgba(232,184,75,.3);flex-shrink:0;margin-top:4px}
+.hist-txt{flex:1;color:var(--sub);line-height:1.4}
+
+/* ─── USER DETAIL DRAWER ─── */
+.drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:200;display:none;backdrop-filter:blur(4px)}
+.drawer-overlay.on{display:block;animation:fadeIn .2s}
+.drawer{
+  position:fixed;top:0;right:0;bottom:0;width:420px;max-width:95vw;
+  background:var(--ink2);border-left:1px solid var(--wire2);
+  z-index:201;display:none;flex-direction:column;overflow-y:auto;
+  box-shadow:-8px 0 40px rgba(0,0,0,.5);
+}
+.drawer.on{display:flex;animation:slideIn .25s ease}
+@keyframes slideIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+.drawer-hd{padding:22px 24px;border-bottom:1px solid var(--wire);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.drawer-title{font-family:'Instrument Serif',serif;font-size:18px}
+.btn-cls{background:none;border:none;color:var(--sub);font-size:20px;line-height:1;transition:color .13s}
+.btn-cls:hover{color:var(--txt)}
+.drawer-body{padding:24px;flex:1}
+.dkv{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--wire)}
+.dkv:last-child{border:none}
+.dk{font-family:'Geist Mono',monospace;font-size:10px;color:var(--sub);text-transform:uppercase;letter-spacing:1px}
+.dv{font-size:13px;font-weight:500;text-align:right;word-break:break-all;max-width:60%}
+.drawer-sec{font-family:'Geist Mono',monospace;font-size:9.5px;letter-spacing:2px;text-transform:uppercase;color:var(--dim);margin:20px 0 10px}
+
+/* ─── APP CONFIG ─── */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--wire)}
+.toggle-row:last-child{border:none}
+.toggle-info .ti-name{font-size:14px;font-weight:500}
+.toggle-info .ti-sub{font-size:12px;color:var(--sub);margin-top:2px}
+.toggle{position:relative;width:42px;height:23px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0;position:absolute}
+.toggle-thumb{
+  position:absolute;inset:0;background:var(--ink4);border-radius:20px;cursor:pointer;
+  transition:background .2s;
+}
+.toggle-thumb::before{
+  content:'';position:absolute;top:3px;left:3px;width:17px;height:17px;
+  background:#fff;border-radius:50%;transition:transform .2s;
+}
+.toggle input:checked + .toggle-thumb{background:var(--au)}
+.toggle input:checked + .toggle-thumb::before{transform:translateX(19px)}
+
+/* ─── MODAL ─── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:400;display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+.modal-overlay.on{display:flex;animation:fadeIn .18s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:var(--ink2);border:1px solid var(--wire2);border-radius:20px;padding:34px;max-width:400px;width:90%;box-shadow:var(--shadow);animation:scaleIn .2s ease}
+@keyframes scaleIn{from{transform:scale(.94)}to{transform:scale(1)}}
+.modal h3{font-family:'Instrument Serif',serif;font-size:20px;margin-bottom:8px}
+.modal p{color:var(--sub);font-size:13.5px;line-height:1.6;margin-bottom:26px}
+.modal-acts{display:flex;gap:10px;justify-content:flex-end}
+.bt-cancel{background:var(--ink3);color:var(--sub);border:1px solid var(--wire);padding:10px 18px;border-radius:9px;font-size:13.5px;font-weight:500;transition:all .13s}
+.bt-cancel:hover{color:var(--txt);border-color:var(--wire2)}
+
+/* ─── EMPTY / LOADING ─── */
+.empty{text-align:center;padding:52px 20px;color:var(--sub)}
+.empty-ic{font-size:32px;margin-bottom:10px}
+.empty-t{font-size:14px}
+.spin-wrap{text-align:center;padding:44px;color:var(--dim);font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:2px}
+.spinner{width:24px;height:24px;border:2px solid var(--wire2);border-top-color:var(--au);border-radius:50%;animation:spin .65s linear infinite;margin:0 auto 14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ─── NOTIFICATION HISTORY TABLE ─── */
+.notif-row{display:flex;align-items:flex-start;gap:12px;padding:12px 18px;border-bottom:1px solid var(--wire)}
+.notif-row:last-child{border:none}
+.notif-ic{width:32px;height:32px;border-radius:8px;background:var(--au-bg);border:1px solid rgba(232,184,75,.18);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;margin-top:2px}
+.notif-body{flex:1}
+.notif-title{font-size:13.5px;font-weight:600}
+.notif-msg{font-size:12.5px;color:var(--sub);margin-top:2px;line-height:1.4}
+.notif-meta{display:flex;align-items:center;gap:8px;margin-top:6px}
+
+/* ─── RESPONSIVE ─── */
+@media(max-width:768px){
+  .sb{width:64px}
+  .sb-nm,.sb-usr,.nb span:not(.nb-ic),.sb-cat,.bt-out span{display:none}
+  .nb{justify-content:center;padding:10px}
+  .nb-ic{width:auto;margin:0}
+  .scroll-area{padding:16px}
+  .topbar{padding:14px 16px}
+  .f2,.f3{grid-template-columns:1fr}
+  .drawer{width:100%}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ LOGIN ══ -->
+<div id="login-screen">
+  <div class="lc">
+    <div class="lc-brand">
+      <div class="lc-coin">⬡</div>
+      <div class="lc-nm">WatchMoney</div>
+    </div>
+    <div class="lc-title">Painel de Controle</div>
+    <div class="lc-sub">Acesso exclusivo para administradores</div>
+    <div class="fl"><label>Email</label><input type="email" id="em" placeholder="admin@email.com"></div>
+    <div class="fl"><label>Senha</label><input type="password" id="pw" placeholder="••••••••••"></div>
+    <button class="btn-enter" onclick="doLogin()">Entrar no painel →</button>
+    <div id="lerr">Email ou senha inválidos. Tente novamente.</div>
+  </div>
+</div>
+
+<!-- ══ APP ══ -->
+<div id="app">
+ <div class="shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sb">
+    <div class="sb-top">
+      <div class="sb-brand"><div class="sb-ic">⬡</div><div class="sb-nm">WatchMoney</div></div>
+      <div class="sb-usr" id="adm-em">—</div>
+    </div>
+    <nav class="sb-nav">
+      <div class="sb-cat">Visão Geral</div>
+      <button class="nb on" data-p="dash" onclick="go('dash')"><span class="nb-ic">▣</span><span>Dashboard</span></button>
+      <div class="sb-cat">Gestão</div>
+      <button class="nb" data-p="saques" onclick="go('saques')"><span class="nb-ic">⇅</span><span>Saques</span><span class="nb-ct" id="ct-saques">0</span></button>
+      <button class="nb" data-p="users" onclick="go('users')"><span class="nb-ic">◎</span><span>Usuários</span></button>
+      <button class="nb" data-p="notifs" onclick="go('notifs')"><span class="nb-ic">◈</span><span>Notificações</span></button>
+      <button class="nb" data-p="refs" onclick="go('refs')"><span class="nb-ic">⌥</span><span>Convites</span></button>
+      <div class="sb-cat">Configurações</div>
+      <button class="nb" data-p="config" onclick="go('config')"><span class="nb-ic">⚙</span><span>App Config</span></button>
+    </nav>
+    <div class="sb-bot"><button class="btn-out" onclick="doLogout()"><span>← Sair</span></button></div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="mn">
+    <div class="topbar">
+      <div class="tb-l"><div class="tb-title" id="ptitle">Dashboard</div></div>
+      <div class="tb-r">
+        <div class="live"><span class="dot"></span>online</div>
+        <div class="adm-pill">ADMIN</div>
+      </div>
+    </div>
+    <div class="scroll-area">
+
+      <!-- ── DASHBOARD ── -->
+      <div class="pg on" id="pg-dash">
+        <div class="sg">
+          <div class="sc" style="--ac:var(--au)"><div class="sc-ic">👥</div><div class="sc-lbl">Usuários</div><div class="sc-val" id="s-u">—</div><div class="sc-hint">cadastros</div></div>
+          <div class="sc" style="--ac:var(--er)"><div class="sc-ic">⏳</div><div class="sc-lbl">Pendentes</div><div class="sc-val" id="s-p">—</div><div class="sc-hint">saques aguardando</div></div>
+          <div class="sc" style="--ac:var(--em)"><div class="sc-ic">✓</div><div class="sc-lbl">Aprovados</div><div class="sc-val" id="s-a">—</div><div class="sc-hint">saques pagos</div></div>
+          <div class="sc" style="--ac:var(--pu)"><div class="sc-ic">▶</div><div class="sc-lbl">Anúncios</div><div class="sc-val" id="s-ad">—</div><div class="sc-hint">total assistidos</div></div>
+          <div class="sc" style="--ac:var(--sk)"><div class="sc-ic">⌥</div><div class="sc-lbl">Convites</div><div class="sc-val" id="s-r">—</div><div class="sc-hint">válidos</div></div>
+          <div class="sc" style="--ac:var(--or)"><div class="sc-ic">⊘</div><div class="sc-lbl">Bloqueados</div><div class="sc-val" id="s-b">—</div><div class="sc-hint">contas suspensas</div></div>
+        </div>
+        <div class="sec-hd mb20"><div class="sec-t">Saques Pendentes</div><button class="bt bt-ghost" onclick="go('saques')">Ver todos →</button></div>
+        <div class="card"><div class="tbl-wrap" id="dash-pend"><div class="spin-wrap"><div class="spinner"></div>CARREGANDO</div></div></div>
+      </div>
+
+      <!-- ── SAQUES ── -->
+      <div class="pg" id="pg-saques">
+        <div class="card">
+          <div class="card-hd">
+            <div class="card-t">Solicitações de Saque</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <select class="si" id="fstt" onchange="loadSaques()">
+                <option value="all">Todos</option>
+                <option value="pending" selected>Pendentes</option>
+                <option value="approved">Aprovados</option>
+                <option value="rejected">Rejeitados</option>
+              </select>
+            </div>
+          </div>
+          <div class="tbl-wrap" id="saques-body"><div class="spin-wrap"><div class="spinner"></div>CARREGANDO</div></div>
+        </div>
+      </div>
+
+      <!-- ── USUÁRIOS ── -->
+      <div class="pg" id="pg-users">
+        <div class="card">
+          <div class="card-hd">
+            <div class="card-t">Usuários</div>
+            <input class="si si-wide" id="usrq" placeholder="Buscar email..." oninput="filterUsers()">
+          </div>
+          <div class="tbl-wrap" id="users-body"><div class="spin-wrap"><div class="spinner"></div>CARREGANDO</div></div>
+        </div>
+      </div>
+
+      <!-- ── NOTIFICAÇÕES ── -->
+      <div class="pg" id="pg-notifs">
+        <div class="form-card">
+          <h3>📢 Enviar Notificação Global</h3>
+          <div class="f2">
+            <div class="fg"><label>Título</label><input type="text" id="ntit" placeholder="Ex: Novidade importante!"></div>
+            <div class="fg"><label>Tipo</label><input type="text" id="ntyp" value="announcement" placeholder="announcement"></div>
+          </div>
+          <div class="fg"><label>Mensagem</label><textarea id="nmsg" placeholder="Escreva a mensagem para todos os usuários..."></textarea></div>
+          <button class="bt bt-au" onclick="sendNotif()">Enviar para todos os usuários</button>
+          <div class="ok-msg" id="nok">✓ Notificação enviada com sucesso!</div>
+        </div>
+        <div class="sec-hd mb20"><div class="sec-t">Histórico</div><button class="bt bt-ghost" onclick="loadNotifs()">Atualizar</button></div>
+        <div id="notifs-list"><div class="spin-wrap"><div class="spinner"></div>CARREGANDO</div></div>
+      </div>
+
+      <!-- ── CONVITES ── -->
+      <div class="pg" id="pg-refs">
+        <div class="sec-hd mb20">
+          <div class="sec-t">Rede de Convites</div>
+          <input class="si si-wide" id="refq" placeholder="Buscar email..." oninput="filterRefs()">
+        </div>
+        <div id="refs-body"><div class="spin-wrap"><div class="spinner"></div>CARREGANDO</div></div>
+      </div>
+
+      <!-- ── APP CONFIG ── -->
+      <div class="pg" id="pg-config">
+        <div class="f2">
+          <div>
+            <div class="sec-t mb20">Configurações do App</div>
+            <div class="card" style="padding:6px 18px">
+              <div class="toggle-row">
+                <div class="toggle-info"><div class="ti-name">Saques Ativos</div><div class="ti-sub">Permite saques no app</div></div>
+                <label class="toggle"><input type="checkbox" id="cfg-withdraw" onchange="saveCfg()"><span class="toggle-thumb"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info"><div class="ti-name">Modo Manutenção</div><div class="ti-sub">Bloqueia acesso ao app</div></div>
+                <label class="toggle"><input type="checkbox" id="cfg-maint" onchange="saveCfg()"><span class="toggle-thumb"></span></label>
+              </div>
+            </div>
+            <div class="form-card" style="margin-top:16px">
+              <h3 style="font-size:15px;margin-bottom:16px">Parâmetros</h3>
+              <div class="f2">
+                <div class="fg"><label>Pontos por R$</label><input type="number" id="cfg-ppr" placeholder="10000"></div>
+                <div class="fg"><label>Saque Mínimo (R$)</label><input type="number" id="cfg-min" placeholder="1.00" step="0.01"></div>
+              </div>
+              <div class="fg"><label>Mensagem Global</label><input type="text" id="cfg-msg" placeholder="Ex: Bem-vindo ao WatchMoney!"></div>
+              <button class="bt bt-au" onclick="saveCfg()">Salvar Configurações</button>
+              <div class="ok-msg" id="cfg-ok">✓ Configurações salvas!</div>
+            </div>
+          </div>
+          <div>
+            <div class="sec-t mb20">Logs de Admin</div>
+            <div class="card" id="logs-list" style="padding:4px 0"><div class="spin-wrap"><div class="spinner"></div>CARREGANDO</div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+ </div>
+</div>
+
+<!-- DRAWER USUÁRIO -->
+<div class="drawer-overlay" id="drw-ov" onclick="closeDrawer()"></div>
+<div class="drawer" id="drw">
+  <div class="drawer-hd">
+    <div class="drawer-title" id="drw-title">Detalhes do Usuário</div>
+    <button class="btn-cls" onclick="closeDrawer()">✕</button>
+  </div>
+  <div class="drawer-body" id="drw-body"></div>
+</div>
+
+<!-- MODAL CONFIRMAÇÃO -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3 id="m-tit">Confirmar ação</h3>
+    <p id="m-desc">Tem certeza?</p>
+    <div class="modal-acts">
+      <button class="bt-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="bt bt-au" onclick="runModal()">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- FIREBASE -->
+
+
+
+<script>
+// ──────────────────────────────────────────────
+//  FIREBASE INIT
+// ──────────────────────────────────────────────
+firebase.initializeApp({
+  apiKey:"AIzaSyC1tBkOtYIIzvdaUbZn2fTTXLuCdPQvS74",
+  authDomain:"watchmoney-39b2e.firebaseapp.com",
+  projectId:"watchmoney-39b2e",
+  storageBucket:"watchmoney-39b2e.firebasestorage.app"
+});
+const auth=firebase.auth(), db=firebase.firestore();
+const TS=firebase.firestore.FieldValue.serverTimestamp;
+const INC=n=>firebase.firestore.FieldValue.increment(n);
+
+// ──────────────────────────────────────────────
+//  STATE
+// ──────────────────────────────────────────────
+let allUsers=[], allRefs=[], refMap={}, modalCb=null;
+const PAGES={dash:'Dashboard',saques:'Saques',users:'Usuários',notifs:'Notificações',refs:'Convites',config:'App Config'};
+
+// ──────────────────────────────────────────────
+//  HELPERS
+// ──────────────────────────────────────────────
+const el=id=>document.getElementById(id);
+const v=id=>el(id).value;
+const spin=()=>'<div class="spin-wrap"><div class="spinner"></div>CARREGANDO</div>';
+const empt=(ic,t)=>`<div class="empty"><div class="empty-ic">${ic}</div><div class="empty-t">${t}</div></div>`;
+const fmt=n=>Number(n||0).toLocaleString('pt-BR');
+const fmtR=n=>'R$ '+Number(n||0).toFixed(2);
+const fmtDt=ts=>ts?.toDate?ts.toDate().toLocaleDateString('pt-BR','pt-BR'):'—';
+function logAdmin(action,detail){
+  db.collection('adminLogs').add({action,detail,adminUid:auth.currentUser?.uid,createdAt:TS()}).catch(()=>{});
+}
+
+// ──────────────────────────────────────────────
+//  AUTH
+// ──────────────────────────────────────────────
+function doLogin(){
+  const e=v('em'),p=v('pw');
+  el('lerr').style.display='none';
+  auth.signInWithEmailAndPassword(e,p).catch(()=>el('lerr').style.display='block');
+}
+function doLogout(){auth.signOut()}
+el('pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+
+auth.onAuthStateChanged(u=>{
+  if(u){
+    el('login-screen').style.display='none';
+    el('app').style.display='block';
+    el('adm-em').textContent=u.email;
+    loadDash();
+    loadConfig();
+  } else {
+    el('login-screen').style.display='flex';
+    el('app').style.display='none';
+  }
+});
+
+// ──────────────────────────────────────────────
+//  NAVIGATION
+// ──────────────────────────────────────────────
+function go(name){
+  document.querySelectorAll('.pg').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));
+  el('pg-'+name).classList.add('on');
+  document.querySelector('[data-p="'+name+'"]').classList.add('on');
+  el('ptitle').textContent=PAGES[name];
+  if(name==='saques') loadSaques();
+  if(name==='users')  loadUsers();
+  if(name==='notifs') loadNotifs();
+  if(name==='refs')   loadRefs();
+  if(name==='config') loadLogs();
+}
+
+// ──────────────────────────────────────────────
+//  DASHBOARD
+// ──────────────────────────────────────────────
+async function loadDash(){
+  try{
+    const [uS,wS,rS]=await Promise.all([
+      db.collection('users').get(),
+      db.collection('withdrawRequests').get(),
+      db.collection('referralLinks').whereEqualTo('valid',true).get()
+    ]);
+    const users=uS.docs.map(d=>d.data());
+    const ws=wS.docs.map(d=>({id:d.id,...d.data()}));
+    const pend=ws.filter(w=>norm(w.status)==='pending');
+    const appr=ws.filter(w=>['approved','completed','paid'].includes(norm(w.status)));
+    el('s-u').textContent=users.length;
+    el('s-p').textContent=pend.length;
+    el('s-a').textContent=appr.length;
+    el('s-ad').textContent=fmt(users.reduce((s,u)=>s+Number(u.totalAdsWatched||0),0));
+    el('s-r').textContent=rS.size;
+    el('s-b').textContent=users.filter(u=>u.blocked).length;
+    // badge sidebar
+    const ct=el('ct-saques');
+    ct.textContent=pend.length; ct.classList.toggle('show',pend.length>0);
+    // recent pending
+    const c=el('dash-pend');
+    c.innerHTML=pend.length?wTable(pend.slice(0,6),true):empt('✓','Sem saques pendentes');
+  }catch(e){console.error(e)}
+}
+
+// ──────────────────────────────────────────────
+//  SAQUES
+// ──────────────────────────────────────────────
+function norm(s){return String(s||'').toLowerCase()}
+async function loadSaques(){
+  const fv=v('fstt'),c=el('saques-body');
+  c.innerHTML=spin();
+  try{
+    let list=(await db.collection('withdrawRequests').get()).docs.map(d=>({id:d.id,...d.data()}));
+    if(fv!=='all') list=list.filter(w=>{
+      const s=norm(w.status);
+      if(fv==='pending') return s==='pending'||s==='';
+      if(fv==='approved') return['approved','completed','paid'].includes(s);
+      if(fv==='rejected') return s==='rejected';
+      return true;
+    });
+    list.sort((a,b)=>(b.createdAt?.toMillis?.()??0)-(a.createdAt?.toMillis?.()??0));
+    c.innerHTML=list.length?wTable(list,false):empt('📭','Nenhum saque encontrado');
+  }catch(e){c.innerHTML=empt('⚠','Erro ao carregar')}
+}
+
+function wTable(list,mini){
+  const rows=list.map(w=>{
+    const s=norm(w.status||'pending');
+    const bc=s==='pending'?'bd-au':['approved','completed','paid'].includes(s)?'bd-em':'bd-er';
+    const label=s==='pending'?'pendente':s==='rejected'?'rejeitado':s;
+    const act=s==='pending'
+      ?`<div class="bt-row">
+          <button class="bt bt-em" onclick="actW('${w.id}','approved','${w.uid||''}',${w.pointsRequired||0},'${(w.email||'').replace(/'/g,"\\'")}')">Aprovar</button>
+          <button class="bt bt-er" onclick="actW('${w.id}','rejected','${w.uid||''}',${w.pointsRequired||0},'${(w.email||'').replace(/'/g,"\\'")}')">Rejeitar</button>
+        </div>`
+      :'<span class="tag">—</span>';
+    return `<tr>
+      <td><span class="mono ec">${w.email||'—'}</span></td>
+      <td><span class="mono">${fmtR(w.amountRequested)}</span></td>
+      <td><span class="mono">${fmt(w.pointsRequired)} pts</span></td>
+      <td><span class="mono ec" style="max-width:140px">${w.pixKey||'—'}</span></td>
+      <td>${w.fullName||'—'}</td>
+      <td><span class="bd ${bc}">${label}</span></td>
+      <td class="mono">${fmtDt(w.createdAt)}</td>
+      ${!mini?`<td>${act}</td>`:''}
+    </tr>`;
+  }).join('');
+  return `<table><thead><tr>
+    <th>Email</th><th>Valor</th><th>Pontos</th><th>Chave Pix</th><th>Nome</th><th>Status</th><th>Data</th>
+    ${!mini?'<th>Ações</th>':''}
+  </tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function actW(id,ns,uid,pts,email){
+  const label=ns==='approved'?'APROVAR':'REJEITAR';
+  const desc=ns==='approved'
+    ?`Confirmar aprovação do saque de ${email}? Marque como pago após a transferência Pix.`
+    :`Rejeitar o saque de ${email}? Os ${fmt(pts)} pontos serão devolvidos automaticamente.`;
+  openModal(`${label} saque`,desc,async()=>{
+    await db.collection('withdrawRequests').doc(id).update({status:ns,updatedAt:TS()});
+    if(ns==='rejected'&&uid&&pts>0){
+      const uS=await db.collection('users').doc(uid).get();
+      if(uS.exists){
+        const cur=Number(uS.data().points||0),hist=uS.data().history||[];
+        await db.collection('users').doc(uid).update({
+          points:cur+pts,
+          history:[`Saque recusado: +${pts} pontos devolvidos`,...hist].slice(0,100),
+          updatedAt:TS()
+        });
+      }
+    }
+    logAdmin(ns==='approved'?'approve_withdrawal':'reject_withdrawal',`id:${id} uid:${uid}`);
+    loadSaques(); loadDash();
+  });
+}
+
+// ──────────────────────────────────────────────
+//  USUÁRIOS
+// ──────────────────────────────────────────────
+async function loadUsers(){
+  el('users-body').innerHTML=spin();
+  try{
+    allUsers=(await db.collection('users').get()).docs.map(d=>({id:d.id,...d.data()}));
+    allUsers.sort((a,b)=>(b.points||0)-(a.points||0));
+    renderUsers(allUsers);
+  }catch(e){el('users-body').innerHTML=empt('⚠','Erro ao carregar')}
+}
+function filterUsers(){
+  const q=v('usrq').toLowerCase();
+  renderUsers(allUsers.filter(u=>(u.email||'').toLowerCase().includes(q)||(u.referralCode||'').toLowerCase().includes(q)));
+}
+function renderUsers(list){
+  if(!list.length){el('users-body').innerHTML=empt('◎','Nenhum usuário');return}
+  const rows=list.map(u=>{
+    const blk=u.blocked;
+    const bb=blk
+      ?`<button class="bt bt-em" onclick="tgBlk('${u.id}',false)">Desbloquear</button>`
+      :`<button class="bt bt-er" onclick="tgBlk('${u.id}',true)">Bloquear</button>`;
+    return `<tr>
+      <td><span class="mono ec">${u.email||'—'}</span></td>
+      <td><div class="pts-row">
+        <span class="pts-lbl" id="pv-${u.id}">${fmt(u.points)}</span>
+        <input class="pts-inp" id="pi-${u.id}" type="number" value="${u.points||0}">
+        <button class="bt-edit" onclick="edPts('${u.id}')">✏</button>
+        <button class="bt-sv" id="ps-${u.id}" onclick="svPts('${u.id}')">Salvar</button>
+      </div></td>
+      <td class="mono">${u.totalAdsWatched||0}</td>
+      <td class="mono">${u.validReferralCount||0}/${u.totalReferralCount||0}</td>
+      <td class="mono">${u.dailyBonusStreakDay||0}/7</td>
+      <td><span class="bd ${blk?'bd-er':'bd-em'}">${blk?'Bloqueado':'Ativo'}</span></td>
+      <td>
+        <div class="bt-row">
+          ${bb}
+          <button class="bt bt-sk" onclick="openUser('${u.id}')">Detalhes</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+  el('users-body').innerHTML=`<table><thead><tr>
+    <th>Email</th><th>Pontos</th><th>Anúncios</th><th>Convites V/T</th><th>Streak</th><th>Status</th><th>Ações</th>
+  </tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function edPts(uid){
+  el('pv-'+uid).style.display='none';
+  el('pi-'+uid).style.display='inline';
+  el('ps-'+uid).style.display='inline';
+}
+async function svPts(uid){
+  const val=parseInt(el('pi-'+uid).value);
+  if(isNaN(val)||val<0){alert('Valor inválido');return}
+  try{
+    const old=allUsers.find(u=>u.id===uid)?.points||0;
+    await db.collection('users').doc(uid).update({points:val,updatedAt:TS()});
+    logAdmin('edit_points',`uid:${uid} from:${old} to:${val}`);
+    el('pv-'+uid).textContent=fmt(val);
+    el('pv-'+uid).style.display='';
+    el('pi-'+uid).style.display='none';
+    el('ps-'+uid).style.display='none';
+    const u=allUsers.find(x=>x.id===uid);
+    if(u) u.points=val;
+  }catch(e){alert('Erro: '+e.message)}
+}
+function tgBlk(uid,blk){
+  openModal(blk?'Bloquear usuário':'Desbloquear usuário',
+    blk?'O usuário perderá acesso imediatamente ao app.':'O usuário voltará a ter acesso normal.',
+    async()=>{
+      await db.collection('users').doc(uid).update({blocked:blk,updatedAt:TS()});
+      logAdmin(blk?'block_user':'unblock_user','uid:'+uid);
+      loadUsers();
+    });
+}
+
+// ── USER DETAIL DRAWER ──
+async function openUser(uid){
+  el('drw-title').textContent='Carregando...';
+  el('drw-body').innerHTML=spin();
+  el('drw-ov').classList.add('on');
+  el('drw').classList.add('on');
+  try{
+    const uS=await db.collection('users').doc(uid).get();
+    const u=uS.data()||{};
+    const wS=await db.collection('withdrawRequests').whereEqualTo('uid',uid).get();
+    const ws=wS.docs.map(d=>({id:d.id,...d.data()}));
+    el('drw-title').textContent=u.email||uid;
+    const kv=(k,vl)=>`<div class="dkv"><span class="dk">${k}</span><span class="dv">${vl}</span></div>`;
+    const histItems=(u.history||[]).slice(0,10).map(h=>`<div class="hist-item"><div class="hist-dot"></div><div class="hist-txt">${h}</div></div>`).join('');
+    const wRows=ws.slice(0,5).map(w=>{
+      const s=norm(w.status||'pending');
+      const bc=s==='pending'?'bd-au':['approved','completed','paid'].includes(s)?'bd-em':'bd-er';
+      return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--wire);font-size:12.5px">
+        <span style="flex:1">${fmtR(w.amountRequested)} — ${fmtDt(w.createdAt)}</span>
+        <span class="bd ${bc} bd">${s}</span>
+      </div>`;
+    }).join('');
+    el('drw-body').innerHTML=`
+      ${kv('UID','<span class="mono" style="font-size:10px">'+(u.uid||uid)+'</span>')}
+      ${kv('Email',u.email||'—')}
+      ${kv('Pontos','<strong>'+fmt(u.points)+'</strong>')}
+      ${kv('Anúncios',fmt(u.totalAdsWatched))}
+      ${kv('XP',fmt(u.xp))}
+      ${kv('Streak Diário',(u.dailyBonusStreakDay||0)+'/7 dias')}
+      ${kv('Convites',fmt(u.validReferralCount)+' válidos / '+fmt(u.totalReferralCount)+' total')}
+      ${kv('Milestones',(u.referralMilestoneCyclesPaid||0)+' ciclos pagos')}
+      ${kv('Código',u.referralCode||'—')}
+      ${kv('Convidado por',u.referredByCode||'—')}
+      ${kv('Status','<span class="bd '+(u.blocked?'bd-er':'bd-em')+'">'+(u.blocked?'Bloqueado':'Ativo')+'</span>')}
+      ${kv('Cadastro',fmtDt(u.createdAt))}
+      <div class="drawer-sec">Últimos Saques</div>
+      ${wRows||'<div style="color:var(--sub);font-size:13px">Nenhum saque</div>'}
+      <div class="drawer-sec">Histórico de Pontos</div>
+      ${histItems||'<div style="color:var(--sub);font-size:13px">Sem histórico</div>'}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:20px">
+        ${!u.blocked
+          ?'<button class="bt bt-er" onclick="tgBlk(\''+uid+'\',true);closeDrawer()">Bloquear</button>'
+          :'<button class="bt bt-em" onclick="tgBlk(\''+uid+'\',false);closeDrawer()">Desbloquear</button>'
+        }
+      </div>`;
+  }catch(e){el('drw-body').innerHTML=empt('⚠','Erro ao carregar')}
+}
+function closeDrawer(){
+  el('drw').classList.remove('on');
+  el('drw-ov').classList.remove('on');
+}
+
+// ──────────────────────────────────────────────
+//  NOTIFICAÇÕES
+// ──────────────────────────────────────────────
+async function loadNotifs(){
+  el('notifs-list').innerHTML=spin();
+  try{
+    const snap=await db.collection('globalNotifications').orderBy('createdAt','desc').limit(30).get();
+    const list=snap.docs.map(d=>({id:d.id,...d.data()}));
+    if(!list.length){el('notifs-list').innerHTML=empt('◈','Nenhuma notificação enviada');return}
+    const html=list.map(n=>`
+      <div class="notif-row">
+        <div class="notif-ic">📢</div>
+        <div class="notif-body">
+          <div class="notif-title">${n.title||'—'}</div>
+          <div class="notif-msg">${n.message||'—'}</div>
+          <div class="notif-meta">
+            <span class="tag">${n.type||'—'}</span>
+            <span class="mono" style="font-size:10px;color:var(--dim)">${fmtDt(n.createdAt)}</span>
+            <span class="bd ${n.active?'bd-em':'bd-er'}">${n.active?'ativa':'inativa'}</span>
+          </div>
+        </div>
+        <button class="bt bt-er" style="flex-shrink:0" onclick="delNotif('${n.id}')">✕</button>
+      </div>`).join('');
+    el('notifs-list').innerHTML=`<div class="card" style="overflow:hidden">${html}</div>`;
+  }catch(e){el('notifs-list').innerHTML=empt('⚠','Erro ao carregar')}
+}
+async function sendNotif(){
+  const t=v('ntit').trim(),m=v('nmsg').trim(),tp=v('ntyp').trim()||'announcement';
+  if(!t||!m){alert('Preencha título e mensagem.');return}
+  try{
+    await db.collection('globalNotifications').add({title:t,message:m,type:tp,active:true,createdAt:TS(),createdBy:auth.currentUser?.uid||'admin'});
+    el('ntit').value='';el('nmsg').value='';
+    showOk('nok');logAdmin('send_notification',`title:${t}`);
+    loadNotifs();
+  }catch(e){alert('Erro: '+e.message)}
+}
+async function delNotif(id){
+  openModal('Desativar notificação','Desativar esta notificação global?',async()=>{
+    await db.collection('globalNotifications').doc(id).update({active:false,updatedAt:TS()});
+    loadNotifs();
+  });
+}
+
+// ──────────────────────────────────────────────
+//  CONVITES
+// ──────────────────────────────────────────────
+async function loadRefs(){
+  el('refs-body').innerHTML=spin();
+  try{
+    const [rS,uS]=await Promise.all([db.collection('referralLinks').get(),db.collection('users').get()]);
+    refMap={};
+    uS.docs.forEach(d=>{refMap[d.id]=d.data()});
+    allRefs=rS.docs.map(d=>({id:d.id,...d.data()}));
+    renderRefs(allRefs);
+  }catch(e){el('refs-body').innerHTML=empt('⚠','Erro ao carregar')}
+}
+function filterRefs(){
+  const q=v('refq').toLowerCase();
+  renderRefs(allRefs.filter(r=>
+    (refMap[r.invitedUid]?.email||'').toLowerCase().includes(q)||
+    (refMap[r.referrerUid]?.email||'').toLowerCase().includes(q)
+  ));
+}
+function renderRefs(list){
+  if(!list.length){el('refs-body').innerHTML=empt('⌥','Nenhum convite');return}
+  const byRef={};
+  list.forEach(r=>{if(!byRef[r.referrerUid])byRef[r.referrerUid]=[];byRef[r.referrerUid].push(r)});
+  const sorted=Object.entries(byRef).sort((a,b)=>b[1].length-a[1].length);
+  el('refs-body').innerHTML=sorted.map(([uid,items])=>{
+    const ru=refMap[uid]||{};
+    const valid=items.filter(i=>i.valid).length;
+    const children=items.map(i=>{
+      const iu=refMap[i.invitedUid]||{};
+      const badges=[
+        `<span class="bd ${i.valid?'bd-em':'bd-au'}">${i.valid?'válido':'pendente'}</span>`,
+        i.firstWithdrawalReferralBonusPaid?'<span class="bd bd-sk">1º saque ✓</span>':'',
+        i.inviteBonusPaid?'<span class="bd bd-pu">convite ✓</span>':''
+      ].filter(Boolean).join('');
+      return `<div class="rg-ch">
+        <span class="rg-arr">↳</span>
+        <span class="rg-ce">${iu.email||i.invitedUid}</span>
+        <div class="bt-row">${badges}</div>
+      </div>`;
+    }).join('');
+    return `<div class="rg">
+      <div class="rg-hd">
+        <div class="rg-av">👤</div>
+        <div class="rg-nfo">
+          <div class="rg-em">${ru.email||uid}</div>
+          <div class="rg-meta">${items.length} convite(s) • ${valid} válido(s) • ${fmt(ru.validReferralCount||0)} pts referral</div>
+        </div>
+        <div>
+          <div class="rg-num">${valid}</div>
+          <div class="rg-numl">VÁLIDOS</div>
+        </div>
+      </div>
+      ${children}
+    </div>`;
+  }).join('');
+}
+
+// ──────────────────────────────────────────────
+//  APP CONFIG
+// ──────────────────────────────────────────────
+async function loadConfig(){
+  try{
+    const snap=await db.collection('appConfig').doc('settings').get();
+    const d=snap.data()||{};
+    el('cfg-withdraw').checked=d.withdrawEnabled!==false;
+    el('cfg-maint').checked=d.maintenanceMode===true;
+    el('cfg-ppr').value=d.pointsPerReal||10000;
+    el('cfg-min').value=d.minWithdrawAmount||1;
+    el('cfg-msg').value=d.globalMessage||'';
+  }catch(e){}
+}
+async function saveCfg(){
+  try{
+    const data={
+      withdrawEnabled:el('cfg-withdraw').checked,
+      maintenanceMode:el('cfg-maint').checked,
+      pointsPerReal:parseInt(v('cfg-ppr'))||10000,
+      minWithdrawAmount:parseFloat(v('cfg-min'))||1,
+      globalMessage:v('cfg-msg').trim(),
+      updatedAt:TS()
+    };
+    await db.collection('appConfig').doc('settings').set(data,{merge:true});
+    showOk('cfg-ok');
+    logAdmin('update_config',JSON.stringify({withdrawEnabled:data.withdrawEnabled,maintenanceMode:data.maintenanceMode}));
+  }catch(e){alert('Erro: '+e.message)}
+}
+async function loadLogs(){
+  el('logs-list').innerHTML=spin();
+  try{
+    const snap=await db.collection('adminLogs').orderBy('createdAt','desc').limit(20).get();
+    const list=snap.docs.map(d=>({id:d.id,...d.data()}));
+    if(!list.length){el('logs-list').innerHTML=empt('📋','Sem logs');return}
+    const html=list.map(l=>`
+      <div style="padding:10px 16px;border-bottom:1px solid var(--wire);font-size:12.5px">
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="tag">${l.action||'—'}</span>
+          <span class="mono" style="font-size:10px;color:var(--dim)">${fmtDt(l.createdAt)}</span>
+        </div>
+        <div style="color:var(--sub);margin-top:3px;font-size:11.5px">${l.detail||''}</div>
+      </div>`).join('');
+    el('logs-list').innerHTML=html;
+  }catch(e){el('logs-list').innerHTML=empt('⚠','Erro ao carregar')}
+}
+
+// ──────────────────────────────────────────────
+//  MODAL
+// ──────────────────────────────────────────────
+function openModal(t,d,cb){
+  el('m-tit').textContent=t;el('m-desc').textContent=d;
+  modalCb=cb;el('modal').classList.add('on');
+}
+function closeModal(){el('modal').classList.remove('on');modalCb=null}
+async function runModal(){if(modalCb)await modalCb();closeModal()}
+el('modal').addEventListener('click',e=>{if(e.target===el('modal'))closeModal()});
+
+// ──────────────────────────────────────────────
+//  UTILS
+// ──────────────────────────────────────────────
+function showOk(id){
+  const el2=el(id);el2.style.display='block';
+  setTimeout(()=>el2.style.display='none',3000);
+}
+</script>
+</body>
+</html>
